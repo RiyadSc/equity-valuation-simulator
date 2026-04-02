@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Equity Valuation Simulator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#0a0a0f;--surface:#12121a;--surface2:#1a1a26;--border:#2a2a3a;
+    --text:#e8e8f0;--text2:#8888a0;--accent:#6c5ce7;--accent2:#a29bfe;
+    --green:#00cec9;--red:#ff6b6b;--orange:#fdcb6e;--blue:#74b9ff;
+    --glow:0 0 30px rgba(108,92,231,.15);
+  }
+  @font-face{font-family:'Inter';src:local('Inter')}
+  body{
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    background:var(--bg);color:var(--text);
+    min-height:100vh;overflow-x:hidden;
+  }
+  header{
+    padding:24px 40px;display:flex;align-items:center;justify-content:space-between;
+    border-bottom:1px solid var(--border);backdrop-filter:blur(20px);
+    position:sticky;top:0;z-index:100;background:rgba(10,10,15,.85);
+  }
+  .logo{display:flex;align-items:center;gap:12px}
+  .logo-icon{
+    width:36px;height:36px;border-radius:10px;
+    background:linear-gradient(135deg,var(--accent),var(--green));
+    display:flex;align-items:center;justify-content:center;font-size:18px;
+  }
+  .logo h1{font-size:18px;font-weight:700;letter-spacing:-.5px}
+  .logo span{color:var(--accent2);font-weight:400}
+  .badge{
+    font-size:11px;padding:4px 10px;border-radius:20px;
+    background:rgba(108,92,231,.15);color:var(--accent2);border:1px solid rgba(108,92,231,.25);
+  }
+  .app{display:grid;grid-template-columns:380px 1fr;min-height:calc(100vh - 73px)}
+  .sidebar{
+    border-right:1px solid var(--border);padding:24px;
+    overflow-y:auto;max-height:calc(100vh - 73px);
+  }
+  .sidebar::-webkit-scrollbar{width:4px}
+  .sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+  .main{padding:24px;display:flex;flex-direction:column;gap:24px;overflow-y:auto;max-height:calc(100vh - 73px)}
+  .section{margin-bottom:20px}
+  .section-title{
+    font-size:11px;text-transform:uppercase;letter-spacing:1.5px;
+    color:var(--text2);margin-bottom:12px;font-weight:600;
+  }
+  .input-group{margin-bottom:14px}
+  .input-group label{
+    display:flex;justify-content:space-between;align-items:center;
+    font-size:12px;color:var(--text2);margin-bottom:6px;
+  }
+  .input-group label .val{color:var(--accent2);font-weight:600;font-family:monospace;font-size:13px}
+  .input-group input[type="range"]{
+    width:100%;height:6px;-webkit-appearance:none;appearance:none;
+    background:var(--surface2);border-radius:3px;outline:none;
+  }
+  .input-group input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+    background:var(--accent);cursor:pointer;border:2px solid var(--bg);
+    box-shadow:0 0 10px rgba(108,92,231,.5);
+  }
+  .text-input{
+    width:100%;padding:10px 14px;border-radius:8px;border:1px solid var(--border);
+    background:var(--surface);color:var(--text);font-size:14px;font-family:monospace;
+    outline:none;transition:border-color .2s;
+  }
+  .text-input:focus{border-color:var(--accent)}
+  .text-input::placeholder{color:var(--text2)}
+  .card{
+    background:var(--surface);border:1px solid var(--border);border-radius:16px;
+    padding:20px;box-shadow:var(--glow);
+  }
+  #vizCard{background:#fff;border-color:#e8e8ee;box-shadow:0 4px 24px rgba(0,0,0,.06)}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .stat{
+    background:var(--surface2);border-radius:12px;padding:14px;
+    border:1px solid var(--border);
+  }
+  .stat .label{font-size:11px;color:var(--text2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+  .stat .value{font-size:20px;font-weight:700;font-family:monospace}
+  .stat .value.green{color:var(--green)}
+  .stat .value.purple{color:var(--accent2)}
+  .stat .value.orange{color:var(--orange)}
+  .stat .value.blue{color:var(--blue)}
+  .stat .value.red{color:var(--red)}
+  .viz-container{position:relative;flex:1;min-height:400px;overflow:hidden;background:#fff;border-radius:12px}
+  #canvas3d{width:100%;height:100%;border-radius:12px;display:block;touch-action:none}
+  .round-card{
+    background:var(--surface2);border:1px solid var(--border);border-radius:12px;
+    padding:14px;margin-bottom:10px;transition:all .2s;
+  }
+  .round-card:hover{border-color:var(--accent)}
+  .round-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .round-name{font-size:13px;font-weight:600}
+  .round-badge{
+    font-size:10px;padding:2px 8px;border-radius:10px;
+    background:rgba(0,206,201,.1);color:var(--green);border:1px solid rgba(0,206,201,.2);
+  }
+  .round-inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .round-inputs .text-input{font-size:12px;padding:8px 10px}
+  .round-inputs label{font-size:10px;color:var(--text2);margin-bottom:3px;display:block}
+  .round-meta{font-size:10px;color:var(--text2);margin-top:6px;line-height:1.4;padding:6px 8px;background:var(--surface);border-radius:6px;border:1px solid var(--border)}
+  .round-hint{font-size:11px;color:var(--text2);line-height:1.45;margin-top:8px;opacity:.9}
+  .btn{
+    padding:10px 16px;border-radius:10px;border:1px solid var(--border);
+    background:var(--surface2);color:var(--text);font-size:12px;cursor:pointer;
+    transition:all .2s;font-weight:500;
+  }
+  .btn:hover{border-color:var(--accent);background:rgba(108,92,231,.1)}
+  .btn-accent{
+    background:linear-gradient(135deg,var(--accent),#8b5cf6);border:none;
+    color:#fff;font-weight:600;
+  }
+  .btn-accent:hover{opacity:.9;transform:translateY(-1px)}
+  .btn-remove{
+    background:rgba(255,107,107,.08);border-color:rgba(255,107,107,.2);
+    color:var(--red);font-size:11px;padding:6px 10px;
+  }
+  .btn-remove:hover{background:rgba(255,107,107,.15)}
+  .cap-table{width:100%;border-collapse:collapse;font-size:13px}
+  .cap-table th{
+    text-align:left;padding:10px 12px;font-size:11px;text-transform:uppercase;
+    letter-spacing:.5px;color:var(--text2);border-bottom:1px solid var(--border);font-weight:600;
+  }
+  .cap-table td{padding:10px 12px;border-bottom:1px solid rgba(42,42,58,.5)}
+  .cap-table tr:last-child td{border-bottom:none}
+  .cap-table .mono{font-family:monospace;font-weight:600}
+  .ownership-bar{
+    height:8px;border-radius:4px;background:var(--surface2);overflow:hidden;
+    display:flex;margin-top:4px;
+  }
+  .ownership-bar div{height:100%;transition:width .4s ease}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}
+  .legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2)}
+  .legend-dot{width:8px;height:8px;border-radius:50%}
+  .viz-tabs{display:flex;gap:8px;margin-bottom:16px}
+  .viz-tab{
+    padding:8px 16px;border-radius:8px;font-size:12px;cursor:pointer;
+    background:var(--surface2);color:var(--text2);border:1px solid var(--border);
+    transition:all .2s;font-weight:500;
+  }
+  .viz-tab.active{background:rgba(108,92,231,.15);color:var(--accent2);border-color:rgba(108,92,231,.3)}
+  .tooltip-3d{
+    position:absolute;background:rgba(18,18,26,.95);border:1px solid var(--border);
+    border-radius:10px;padding:10px 14px;pointer-events:none;opacity:0;
+    transition:opacity .15s;font-size:12px;backdrop-filter:blur(10px);z-index:10;
+  }
+  .dilution-indicator{
+    display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;
+    background:rgba(255,107,107,.08);border:1px solid rgba(255,107,107,.15);
+    font-size:12px;color:var(--red);margin-top:8px;
+  }
+  .waterfall-row{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+  .waterfall-label{width:80px;font-size:11px;color:var(--text2);text-align:right}
+  .waterfall-bar-wrap{flex:1;height:24px;border-radius:6px;background:var(--surface2);position:relative;overflow:hidden}
+  .waterfall-bar{height:100%;border-radius:6px;transition:width .5s ease;display:flex;align-items:center;padding:0 8px}
+  .waterfall-val{font-size:10px;font-weight:600;color:#fff;white-space:nowrap}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .animate-in{animation:fadeIn .4s ease forwards}
+  @media(max-width:900px){
+    .app{grid-template-columns:1fr}
+    .sidebar{max-height:none;border-right:none;border-bottom:1px solid var(--border)}
+    .viz-container{min-height:350px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">◆</div>
+    <h1>Equity<span>Lab</span></h1>
+  </div>
+  <div class="badge">Valuation Simulator v1.0</div>
+</header>
+
+<div class="app">
+  <div class="sidebar" id="sidebar">
+    <div class="section">
+      <div class="section-title">Company Setup</div>
+      <div class="input-group">
+        <label>Company Name</label>
+        <input class="text-input" id="companyName" value="Acme Corp" placeholder="Company name">
+      </div>
+      <div class="input-group">
+        <label>Pre-Money (before first round) <span class="val" id="preMoneyDisplay">$5,000,000</span></label>
+        <input type="range" id="preMoney" min="100000" max="100000000" step="100000" value="5000000">
+      </div>
+      <div class="input-group">
+        <label>Founder Shares <span class="val" id="founderSharesDisplay">10,000,000</span></label>
+        <input type="range" id="founderShares" min="1000000" max="50000000" step="500000" value="10000000">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Funding Rounds</div>
+      <p class="round-hint">Each round has its own <strong>pre-money</strong> (negotiated valuation before the raise). Dilution for that round is <code>raise ÷ (pre-money + raise)</code> — so Seed can dilute more % than Series A if Series A prices at a higher step-up. Leave pre-money blank to use the previous round’s post-money (full chain).</p>
+      <div id="roundsContainer"></div>
+      <button class="btn btn-accent" style="width:100%;margin-top:8px" onclick="addRound()">+ Add Funding Round</button>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Option Pool</div>
+      <div class="input-group">
+        <label>ESOP Reserve <span class="val" id="esopDisplay">10%</span></label>
+        <input type="range" id="esop" min="0" max="25" step="0.5" value="10">
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="stat-grid" id="statsGrid">
+      <div class="stat"><div class="label">Post-Money Valuation</div><div class="value purple" id="postMoneyVal">--</div></div>
+      <div class="stat"><div class="label">Founder Ownership</div><div class="value green" id="founderOwn">--</div></div>
+      <div class="stat"><div class="label">Total Dilution</div><div class="value red" id="totalDilution">--</div></div>
+      <div class="stat"><div class="label">Price Per Share</div><div class="value blue" id="ppsVal">--</div></div>
+    </div>
+
+    <div class="viz-tabs">
+      <div class="viz-tab active" data-view="ownership" onclick="switchView('ownership')">3D Ownership</div>
+      <div class="viz-tab" data-view="valuation" onclick="switchView('valuation')">Valuation Towers</div>
+      <div class="viz-tab" data-view="waterfall" onclick="switchView('waterfall')">Dilution Waterfall</div>
+    </div>
+
+    <div class="card viz-container" id="vizCard">
+      <canvas id="canvas3d"></canvas>
+      <div class="tooltip-3d" id="tooltip3d"></div>
+      <div id="waterfallView" style="display:none;padding:20px"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title" style="margin-bottom:14px">Cap Table</div>
+      <table class="cap-table" id="capTable">
+        <thead><tr><th>Stakeholder</th><th>Shares</th><th>Ownership %</th><th>Value</th><th>Visual</th></tr></thead>
+        <tbody id="capBody"></tbody>
+      </table>
+      <div class="legend" id="legend"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLORS = [
+  {hex:'#6c5ce7',r:.42,g:.36,b:.91},
+  {hex:'#00cec9',r:0,g:.81,b:.79},
+  {hex:'#fdcb6e',r:.99,g:.80,b:.43},
+  {hex:'#74b9ff',r:.45,g:.73,b:1},
+  {hex:'#ff6b6b',r:1,g:.42,b:.42},
+  {hex:'#a29bfe',r:.64,g:.61,b:1},
+  {hex:'#55efc4',r:.33,g:.94,b:.77},
+  {hex:'#fd79a8',r:.99,g:.47,b:.66},
+];
+
+let rounds = [];
+let currentView = 'ownership';
+let scene, camera, renderer, meshGroup, raycaster, mouse;
+let animFrame;
+let hovered = null;
+let targetRotY = 0, currentRotY = 0;
+let targetRotX = .3, currentRotX = .3;
+let isDragging = false, dragStart = {x:0,y:0};
+let threeReady = false;
+let cameraBasePos = new THREE.Vector3(0, 3, 6);
+let cameraLookAt = new THREE.Vector3(0, 0, 0);
+let cameraZoom = 1;
+const ZOOM_MIN = 0.35;
+const ZOOM_MAX = 2.8;
+
+function addRound(name, amount) {
+  const id = Date.now() + Math.random();
+  rounds.push({
+    id, name: name || `Round ${rounds.length + 1}`,
+    investment: amount != null ? amount : 1000000,
+    preMoney: undefined
+  });
+  renderRounds();
+  recalc();
+}
+
+function removeRound(id) {
+  rounds = rounds.filter(r => r.id !== id);
+  rounds.forEach((r, i) => { if (r.name.startsWith('Round ')) r.name = `Round ${i+1}`; });
+  renderRounds();
+  recalc();
+}
+
+function renderRounds() {
+  const c = document.getElementById('roundsContainer');
+  c.innerHTML = '';
+  rounds.forEach((r, i) => {
+    const div = document.createElement('div');
+    div.className = 'round-card animate-in';
+    div.style.animationDelay = `${i * 50}ms`;
+    div.innerHTML = `
+      <div class="round-header">
+        <span class="round-name">${r.name}</span>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="round-badge">Round ${i+1}</span>
+          <button class="btn btn-remove" onclick="removeRound(${r.id})">✕</button>
+        </div>
+      </div>
+      <div class="round-inputs">
+        <div><label>Round Name</label><input class="text-input" value="${r.name}" oninput="rounds[${i}].name=this.value;recalc()"></div>
+        <div><label>Pre-money ($)</label><input class="text-input" type="number" step="any" placeholder="Auto" value="${r.preMoney != null && r.preMoney !== '' ? r.preMoney : ''}" oninput="const v=this.value.trim();rounds[${i}].preMoney=v===''?undefined:parseFloat(v);recalc()"></div>
+        <div style="grid-column:1/-1"><label>Investment ($)</label><input class="text-input" type="number" value="${r.investment}" oninput="rounds[${i}].investment=parseFloat(this.value)||0;recalc()"></div>
+      </div>
+      <div class="round-meta" id="roundMeta-${r.id}"></div>`;
+    c.appendChild(div);
+  });
+}
+
+function fmt(n) {
+  if (n >= 1e9) return '$' + (n/1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return '$' + (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return '$' + (n/1e3).toFixed(1) + 'K';
+  return '$' + n.toFixed(2);
+}
+
+function fmtShares(n) {
+  if (n >= 1e6) return (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
+  return n.toLocaleString();
+}
+
+function recalc() {
+  const preMoney = parseFloat(document.getElementById('preMoney').value);
+  const founderShares = parseFloat(document.getElementById('founderShares').value);
+  const esop = parseFloat(document.getElementById('esop').value) / 100;
+
+  document.getElementById('preMoneyDisplay').textContent = fmt(preMoney);
+  document.getElementById('founderSharesDisplay').textContent = fmtShares(founderShares);
+  document.getElementById('esopDisplay').textContent = (esop * 100).toFixed(1) + '%';
+
+  let totalShares = founderShares;
+  let stakeholders = [{ name: document.getElementById('companyName').value || 'Founders', shares: founderShares, type: 'founder' }];
+
+  const esopShares = Math.round(founderShares * esop / (1 - esop));
+  if (esopShares > 0) {
+    totalShares += esopShares;
+    stakeholders.push({ name: 'ESOP Pool', shares: esopShares, type: 'esop' });
+  }
+
+  let impliedPreForNext = preMoney;
+  let lastRoundPost = preMoney;
+
+  rounds.forEach((r) => {
+    const metaEl = document.getElementById('roundMeta-' + r.id);
+    if (r.investment <= 0) {
+      if (metaEl) metaEl.textContent = '';
+      return;
+    }
+    const explicit = r.preMoney;
+    const roundPre =
+      explicit != null && explicit !== '' && !isNaN(Number(explicit)) && Number(explicit) > 0
+        ? Number(explicit)
+        : impliedPreForNext;
+    const ppsRound = roundPre / totalShares;
+    const newShares = Math.round(r.investment / ppsRound);
+    totalShares += newShares;
+    stakeholders.push({ name: r.name, shares: newShares, investment: r.investment, type: 'investor' });
+    const roundPost = roundPre + r.investment;
+    lastRoundPost = roundPost;
+    impliedPreForNext = roundPost;
+    const dilPct = roundPost > 0 ? (r.investment / roundPost) * 100 : 0;
+    if (metaEl) {
+      metaEl.textContent =
+        `Pre-money used: ${fmt(roundPre)} · Post: ${fmt(roundPost)} · New-issue dilution (this round): ${dilPct.toFixed(2)}%`;
+    }
+  });
+
+  const postMoney = rounds.some(r => r.investment > 0) ? lastRoundPost : preMoney;
+  const pps = postMoney / totalShares;
+
+  const founderPct = (stakeholders[0].shares / totalShares) * 100;
+  const dilution = 100 - founderPct;
+
+  document.getElementById('postMoneyVal').textContent = fmt(postMoney);
+  document.getElementById('founderOwn').textContent = founderPct.toFixed(1) + '%';
+  document.getElementById('totalDilution').textContent = dilution.toFixed(1) + '%';
+  document.getElementById('ppsVal').textContent = '$' + pps.toFixed(4);
+
+  const stakeData = stakeholders.map((s, i) => ({
+    ...s,
+    pct: (s.shares / totalShares) * 100,
+    value: (s.shares / totalShares) * postMoney,
+    color: COLORS[i % COLORS.length]
+  }));
+
+  renderCapTable(stakeData, totalShares, postMoney);
+  if (currentView === 'waterfall') renderWaterfall(stakeData, preMoney, postMoney);
+  if (threeReady) build3D(stakeData, preMoney, postMoney);
+}
+
+function renderCapTable(data, totalShares, postMoney) {
+  const body = document.getElementById('capBody');
+  body.innerHTML = '';
+  data.forEach(s => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:${s.color.hex};font-weight:600">${s.name}</td>
+      <td class="mono">${fmtShares(s.shares)}</td>
+      <td class="mono">${s.pct.toFixed(2)}%</td>
+      <td class="mono">${fmt(s.value)}</td>
+      <td><div class="ownership-bar"><div style="width:${s.pct}%;background:${s.color.hex}"></div></div></td>`;
+    body.appendChild(tr);
+  });
+
+  const legend = document.getElementById('legend');
+  legend.innerHTML = '';
+  data.forEach(s => {
+    legend.innerHTML += `<div class="legend-item"><div class="legend-dot" style="background:${s.color.hex}"></div>${s.name} (${s.pct.toFixed(1)}%)</div>`;
+  });
+}
+
+function renderWaterfall(data, preMoney, postMoney) {
+  const w = document.getElementById('waterfallView');
+  w.innerHTML = '<div style="font-size:14px;font-weight:600;margin-bottom:16px">Dilution Waterfall</div>';
+  const maxVal = postMoney;
+  data.forEach(s => {
+    const pct = (s.value / maxVal) * 100;
+    w.innerHTML += `
+      <div class="waterfall-row">
+        <div class="waterfall-label">${s.name}</div>
+        <div class="waterfall-bar-wrap">
+          <div class="waterfall-bar" style="width:${pct}%;background:${s.color.hex}">
+            <span class="waterfall-val">${fmt(s.value)} (${s.pct.toFixed(1)}%)</span>
+          </div>
+        </div>
+      </div>`;
+  });
+  w.innerHTML += `
+    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:12px;color:var(--text2)">
+      <span>Pre (before round 1): ${fmt(preMoney)}</span><span>Final post-money: ${fmt(postMoney)}</span>
+    </div>`;
+}
+
+function switchView(view) {
+  currentView = view;
+  document.querySelectorAll('.viz-tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
+  const canvas = document.getElementById('canvas3d');
+  const wf = document.getElementById('waterfallView');
+  if (view === 'waterfall') {
+    canvas.style.display = 'none';
+    wf.style.display = 'block';
+  } else {
+    canvas.style.display = 'block';
+    wf.style.display = 'none';
+  }
+  recalc();
+}
+
+// ─── Three.js 3D Engine ───
+function applyCameraZoom() {
+  if (!camera) return;
+  camera.position.copy(cameraBasePos).multiplyScalar(cameraZoom);
+  camera.lookAt(cameraLookAt);
+}
+
+function onWheel(e) {
+  if (!threeReady || !camera) return;
+  e.preventDefault();
+  const factor = Math.exp(e.deltaY * 0.0012);
+  cameraZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, cameraZoom * factor));
+  applyCameraZoom();
+}
+
+function initThree() {
+  const container = document.getElementById('vizCard');
+  const canvas = document.getElementById('canvas3d');
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xffffff);
+  scene.fog = new THREE.Fog(0xffffff, 55, 200);
+
+  camera = new THREE.PerspectiveCamera(50, canvas.clientWidth / canvas.clientHeight, 0.1, 200);
+  cameraBasePos.set(0, 3, 6);
+  cameraLookAt.set(0, 0, 0);
+  applyCameraZoom();
+
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+  renderer.setClearColor(0xffffff, 1);
+
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+  scene.add(ambientLight);
+
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.55);
+  dirLight.position.set(4, 10, 6);
+  scene.add(dirLight);
+
+  const fillLight = new THREE.DirectionalLight(0xffffff, 0.28);
+  fillLight.position.set(-6, 4, -4);
+  scene.add(fillLight);
+
+  meshGroup = new THREE.Group();
+  scene.add(meshGroup);
+
+  raycaster = new THREE.Raycaster();
+  mouse = new THREE.Vector2();
+
+  canvas.addEventListener('mousemove', onMouseMove);
+  canvas.addEventListener('mousedown', e => { isDragging = true; dragStart = {x: e.clientX, y: e.clientY}; });
+  canvas.addEventListener('mouseup', () => isDragging = false);
+  canvas.addEventListener('mouseleave', () => { isDragging = false; hideTooltip(); });
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+
+  window.addEventListener('resize', onResize);
+  threeReady = true;
+  onResize();
+  animate();
+}
+
+function onMouseMove(e) {
+  if (!threeReady || !meshGroup) return;
+  const canvas = document.getElementById('canvas3d');
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+  if (isDragging) {
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    targetRotY += dx * 0.005;
+    targetRotX += dy * 0.003;
+    targetRotX = Math.max(-0.5, Math.min(1.0, targetRotX));
+    dragStart = {x: e.clientX, y: e.clientY};
+  }
+
+  raycaster.setFromCamera(mouse, camera);
+  const intersects = raycaster.intersectObjects(meshGroup.children, true);
+  const tip = document.getElementById('tooltip3d');
+  if (intersects.length > 0) {
+    let obj = intersects[0].object;
+    while (obj && !obj.userData.stakeholder) obj = obj.parent;
+    if (obj && obj.userData.stakeholder) {
+      const s = obj.userData.stakeholder;
+      tip.innerHTML = `<div style="font-weight:600;color:${s.color.hex}">${s.name}</div>
+        <div style="margin-top:4px;color:var(--text2)">${s.pct.toFixed(2)}% · ${fmt(s.value)}</div>
+        <div style="color:var(--text2)">${fmtShares(s.shares)} shares</div>`;
+      tip.style.opacity = '1';
+      tip.style.left = (e.clientX - document.getElementById('vizCard').getBoundingClientRect().left + 12) + 'px';
+      tip.style.top = (e.clientY - document.getElementById('vizCard').getBoundingClientRect().top - 40) + 'px';
+      if (hovered !== obj) {
+        if (hovered) resetHighlight(hovered);
+        highlightMesh(obj);
+        hovered = obj;
+      }
+      return;
+    }
+  }
+  if (hovered) { resetHighlight(hovered); hovered = null; }
+  hideTooltip();
+}
+
+function hideTooltip() {
+  document.getElementById('tooltip3d').style.opacity = '0';
+}
+
+function highlightMesh(mesh) {
+  mesh.traverse(child => {
+    if (child.isMesh) {
+      child.userData.origScale = child.scale.clone();
+      child.scale.multiplyScalar(1.06);
+      if (child.material && child.material.emissive) {
+        child.userData.origEmissive = child.material.emissive.clone();
+        child.material.emissive.setHex(0x333333);
+      }
+    }
+  });
+}
+
+function resetHighlight(mesh) {
+  mesh.traverse(child => {
+    if (child.isMesh && child.userData.origScale) {
+      child.scale.copy(child.userData.origScale);
+      if (child.material && child.userData.origEmissive) {
+        child.material.emissive.copy(child.userData.origEmissive);
+      }
+    }
+  });
+}
+
+function createDonutSegment(innerR, outerR, height, startAngle, endAngle, color) {
+  const shape = new THREE.Shape();
+  const segments = 48;
+  const angleSpan = endAngle - startAngle;
+
+  for (let i = 0; i <= segments; i++) {
+    const a = startAngle + (i / segments) * angleSpan;
+    const x = Math.cos(a) * outerR;
+    const z = Math.sin(a) * outerR;
+    if (i === 0) shape.moveTo(x, z);
+    else shape.lineTo(x, z);
+  }
+  for (let i = segments; i >= 0; i--) {
+    const a = startAngle + (i / segments) * angleSpan;
+    shape.lineTo(Math.cos(a) * innerR, Math.sin(a) * innerR);
+  }
+  shape.closePath();
+
+  const extrudeSettings = { depth: height, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3 };
+  const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+  geometry.rotateX(-Math.PI / 2);
+
+  const material = new THREE.MeshPhongMaterial({
+    color: new THREE.Color(color.r, color.g, color.b),
+    emissive: new THREE.Color(0x000000),
+    shininess: 42,
+    specular: new THREE.Color(0x222222),
+  });
+
+  return new THREE.Mesh(geometry, material);
+}
+
+function createTower(width, height, depth, color, x, z) {
+  const geo = new THREE.BoxGeometry(width, height, depth);
+  geo.translate(0, height / 2, 0);
+  const mat = new THREE.MeshPhongMaterial({
+    color: new THREE.Color(color.r, color.g, color.b),
+    emissive: new THREE.Color(0x000000),
+    shininess: 38,
+    specular: new THREE.Color(0x222222),
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, -1.5, z);
+  return mesh;
+}
+
+function createValuationLabelCanvas(line1, line2, accentHex) {
+  const W = 640;
+  const H = 280;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const fontPct = '600 64px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  const fontVal = '500 30px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  const drawShadow = (ox, oy, a) => {
+    ctx.fillStyle = `rgba(0,0,0,${a})`;
+    ctx.font = fontPct;
+    ctx.fillText(line1, W / 2 + ox, H / 2 - 36 + oy);
+    ctx.font = fontVal;
+    ctx.fillText(line2, W / 2 + ox, H / 2 + 44 + oy);
+  };
+  for (let i = 8; i >= 1; i--) drawShadow(i * 0.55, i * 0.5, 0.035 * (9 - i));
+  ctx.font = fontPct;
+  ctx.fillStyle = accentHex;
+  ctx.fillText(line1, W / 2, H / 2 - 36);
+  ctx.font = fontVal;
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillText(line2, W / 2, H / 2 + 44);
+  return canvas;
+}
+
+function createExtrudedLabelStack(canvas) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  const aspect = canvas.width / canvas.height;
+  const planeH = 0.58;
+  const planeW = planeH * aspect;
+  const group = new THREE.Group();
+  const layers = 5;
+  const step = 0.016;
+  for (let i = 0; i < layers; i++) {
+    const geo = new THREE.PlaneGeometry(planeW, planeH);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      alphaTest: 0.03,
+      side: THREE.DoubleSide,
+      depthWrite: i === 0,
+      opacity: i === 0 ? 1 : 0.48 - i * 0.07,
+      color: i === 0 ? new THREE.Color(0xffffff) : new THREE.Color(0x9a9a9a),
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.z = -i * step;
+    mesh.renderOrder = i;
+    group.add(mesh);
+  }
+  return group;
+}
+
+function build3D(stakeData, preMoney, postMoney) {
+  if (!threeReady || !meshGroup) return;
+  while (meshGroup.children.length) meshGroup.remove(meshGroup.children[0]);
+
+  if (currentView === 'ownership') {
+    let angle = 0;
+    const gap = 0.03;
+    stakeData.forEach((s, i) => {
+      const span = (s.pct / 100) * Math.PI * 2 - gap;
+      if (span <= 0) return;
+      const h = 0.3 + (s.pct / 100) * 1.2;
+      const seg = createDonutSegment(0.8, 1.8, h, angle, angle + span, s.color);
+      seg.userData.stakeholder = s;
+      seg.position.y = -h / 2;
+      meshGroup.add(seg);
+      angle += span + gap;
+    });
+    camera.position.set(0, 3, 5.5);
+    cameraBasePos.copy(camera.position);
+    cameraLookAt.set(0, 0, 0);
+    applyCameraZoom();
+  } else if (currentView === 'valuation') {
+    const maxVal = postMoney;
+    const spacing = 1.2;
+    const totalW = stakeData.length * spacing;
+    const baseY = -1.5;
+    stakeData.forEach((s, i) => {
+      const h = (s.value / maxVal) * 4;
+      const x = -totalW / 2 + i * spacing + spacing / 2;
+      const towerH = Math.max(h, 0.1);
+
+      const col = new THREE.Group();
+      col.userData.stakeholder = s;
+
+      const tower = createTower(0.7, towerH, 0.7, s.color, 0, 0);
+      col.add(tower);
+
+      const line1 = s.pct.toFixed(1) + '%';
+      const line2 = fmt(s.value);
+      const labelCanvas = createValuationLabelCanvas(line1, line2, s.color.hex);
+      const labelStack = createExtrudedLabelStack(labelCanvas);
+      labelStack.position.set(0, baseY + towerH + 0.14, 0);
+      col.add(labelStack);
+
+      col.position.x = x;
+      meshGroup.add(col);
+    });
+    camera.position.set(0, 2, 6);
+    cameraBasePos.copy(camera.position);
+    cameraLookAt.set(0, 0.5, 0);
+    applyCameraZoom();
+  }
+}
+
+function animate() {
+  animFrame = requestAnimationFrame(animate);
+
+  currentRotY += (targetRotY - currentRotY) * 0.05;
+  currentRotX += (targetRotX - currentRotX) * 0.05;
+
+  if (!isDragging && currentView === 'ownership') {
+    targetRotY += 0.003;
+  }
+
+  meshGroup.rotation.y = currentRotY;
+  meshGroup.rotation.x = currentRotX;
+
+  renderer.render(scene, camera);
+}
+
+function onResize() {
+  const canvas = document.getElementById('canvas3d');
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+document.querySelectorAll('#preMoney,#founderShares,#esop').forEach(el => el.addEventListener('input', recalc));
+document.getElementById('companyName').addEventListener('input', recalc);
+
+initThree();
+addRound('Seed', 500000);
+addRound('Series A', 2000000);
+recalc();
+</script>
+</body>
+</html>
